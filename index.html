@@ -335,7 +335,7 @@ function detectDelimiter(text) {
   for (var i = 0; i < lines.length; i++) { if (lines[i].trim()) { first = lines[i]; break; } }
   var tabs = (first.match(/\t/g) || []).length;
   var commas = (first.match(/,/g) || []).length;
-  return (tabs >= 2 && tabs >= commas) ? '\t' : ',';
+  return (tabs >= 1 && tabs >= commas) ? '\t' : ',';
 }
 
 /* No real Magic card name contains parentheses, so every trailing
@@ -378,6 +378,45 @@ function classify(name, set) {
   return 'card';
 }
 
+/* Copying the collection table straight off the TCGplayer page gives a
+   different shape from pasting it through a spreadsheet first: Have, Want and
+   Trade each land on their own line, and the name, set and prices follow on a
+   fourth. So three out of every four lines are a bare number. */
+function looksStacked(lines, headerIdx) {
+  var bare = 0, total = 0;
+  for (var i = headerIdx + 1; i < Math.min(lines.length, headerIdx + 21); i++) {
+    total++;
+    if (/^\s*-?\d+\s*$/.test(lines[i])) bare++;
+  }
+  return total > 0 && (bare / total) > 0.4;
+}
+
+/* Puts those split lines back together into one row per card, lining the
+   fields up with the heading row so the rest of the converter sees a normal
+   table. The number of stacked columns is worked out from the first card
+   line rather than assumed, so it survives TCGplayer changing the columns. */
+function reassembleStacked(lines, headerIdx, delim, headerWidth) {
+  var out = [], pending = [], splitAt = -1;
+
+  for (var i = headerIdx + 1; i < lines.length; i++) {
+    var line = lines[i];
+
+    if (/^\s*-?\d+\s*$/.test(line)) { pending.push(line.trim()); continue; }
+
+    var cells = splitLine(line, delim);
+    if (splitAt < 0) splitAt = Math.max(0, headerWidth - cells.length);
+
+    var row = [], j;
+    for (j = 0; j < splitAt; j++) row[j] = pending[j] !== undefined ? pending[j] : (j === 0 ? '1' : '0');
+    for (j = 0; j < cells.length; j++) row[splitAt + j] = cells[j];
+
+    pending = [];
+    out.push(row);
+  }
+
+  return out;
+}
+
 function parseMoney(s) {
   if (s == null) return null;
   var cleaned = String(s).replace(/[$,\s]/g, '');
@@ -418,14 +457,26 @@ function convert(text, opts) {
   var iLow = col['low'];
 
   var rows = [], skipped = [];
-  var stats = { linesRead: 0, cards: 0, copies: 0, foils: 0, tokens: 0, oversized: 0, noQty: 0, unreadable: 0, lowTotal: 0, sets: {} };
+  var stats = { linesRead: 0, cards: 0, copies: 0, foils: 0, tokens: 0, oversized: 0, noQty: 0, unreadable: 0, lowTotal: 0, sets: {}, stacked: false };
 
-  for (var r = headerIdx + 1; r < lines.length; r++) {
-    var cl = splitLine(lines[r], delim);
+  var headerWidth = splitLine(lines[headerIdx], delim).length;
+  var dataRows;
+
+  if (looksStacked(lines, headerIdx)) {
+    stats.stacked = true;
+    dataRows = reassembleStacked(lines, headerIdx, delim, headerWidth);
+  } else {
+    dataRows = [];
+    for (var k = headerIdx + 1; k < lines.length; k++) dataRows.push(splitLine(lines[k], delim));
+  }
+
+  for (var r = 0; r < dataRows.length; r++) {
+    var cl = dataRows[r];
     stats.linesRead++;
 
-    var rawName = (cl[iName] || '').trim();
-    if (!rawName) { stats.unreadable++; skipped.push({ line: lines[r].slice(0, 90), why: 'no card name on this line' }); continue; }
+    // "Open Image Preview" is the alt text of the picture button in the cell
+    var rawName = String(cl[iName] || '').trim().replace(/^Open Image Preview\s+/i, '');
+    if (!rawName) { stats.unreadable++; skipped.push({ line: cl.join(' ').slice(0, 90), why: 'no card name on this line' }); continue; }
 
     var qty = parseInt((cl[iHave] || '').replace(/[^0-9-]/g, ''), 10);
     if (!qty || qty < 1) { stats.noQty++; skipped.push({ line: rawName, why: 'Have column is 0 or blank' }); continue; }
