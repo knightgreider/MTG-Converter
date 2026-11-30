@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collection Tracker Converter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bitter:ital,wght@0,500;0,700;1,500&family=Public+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* Layout: one narrow column — read the steps, paste, copy the result out. */
+:root {
+  --paper:   #eef1f4;
+  --surface: #ffffff;
+  --line:    #d3dae1;
+  --ink:     #19222d;
+  --muted:   #5d6b7a;
+  --accent:  #2f4b8f;
+  --good:    #1f7a52;
+  --warn:    #8a5a00;
+  --bad:     #a3342a;
+  --font-display: "Bitter", Georgia, "Times New Roman", serif;
+  --font-body: "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper:   #141a21;
+    --surface: #1d252e;
+    --line:    #333e4a;
+    --ink:     #e8edf2;
+    --muted:   #9aa8b6;
+    --accent:  #8fa8e0;
+    --good:    #5fc294;
+    --warn:    #d8a24a;
+    --bad:     #e58578;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper:   #141a21;
+  --surface: #1d252e;
+  --line:    #333e4a;
+  --ink:     #e8edf2;
+  --muted:   #9aa8b6;
+  --accent:  #8fa8e0;
+  --good:    #5fc294;
+  --warn:    #d8a24a;
+  --bad:     #e58578;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-text-size-adjust: 100%;
+}
+.wrap { max-width: 860px; margin: 0 auto; padding: 32px 20px 72px; }
+
+h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.6rem, 4.5vw, 2.25rem);
+  line-height: 1.15;
+  margin: 0 0 8px;
+  text-wrap: balance;
+}
+h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.1rem;
+  margin: 0 0 12px;
+  text-wrap: balance;
+}
+.lede { color: var(--muted); max-width: 62ch; margin: 0 0 28px; }
+p { margin: 0 0 12px; max-width: 65ch; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+/* Three steps across the top, stacking on a phone */
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 24px; }
+@media (max-width: 620px) { .steps { grid-template-columns: 1fr; } }
+.step {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+.step .n {
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  display: block;
+  margin-bottom: 4px;
+}
+.step .t { font-weight: 700; display: block; margin-bottom: 2px; }
+.step .d { color: var(--muted); font-size: 0.9rem; }
+
+textarea {
+  width: 100%;
+  min-height: 190px;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  resize: vertical;
+}
+
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 14px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: 0.8rem; color: var(--muted); font-weight: 500; }
+select, input[type="text"] {
+  font-family: var(--font-body); font-size: 0.9rem; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 7px;
+  background: var(--surface); color: var(--ink);
+}
+input[type="text"] { width: 150px; }
+.check { display: flex; align-items: center; gap: 7px; font-size: 0.9rem; color: var(--muted); }
+.check input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+button {
+  font-family: var(--font-body); font-size: 0.92rem; font-weight: 700;
+  padding: 9px 16px; border-radius: 7px; border: 1px solid var(--accent);
+  background: var(--accent); color: #fff; cursor: pointer;
+}
+button.ghost { background: transparent; color: var(--accent); }
+button:hover { filter: brightness(1.08); }
+@media (prefers-reduced-motion: no-preference) { button { transition: filter .12s ease; } }
+
+/* Summary tiles — what the conversion actually did */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.tile { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.tile .v {
+  font-family: var(--font-display); font-weight: 700; font-size: 1.5rem;
+  font-variant-numeric: tabular-nums; display: block; line-height: 1.1;
+}
+.tile .k { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.tile.ok .v { color: var(--good); }
+.tile.warn .v { color: var(--warn); }
+
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.86rem; }
+th, td { text-align: left; padding: 7px 11px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { background: var(--paper); font-weight: 700; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+tr:last-child td { border-bottom: none; }
+td.num { font-variant-numeric: tabular-nums; }
+.pill {
+  display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 1px 7px;
+  border-radius: 20px; border: 1px solid currentColor;
+}
+.pill.foil { color: var(--accent); }
+.pill.normal { color: var(--muted); }
+
+details { margin-top: 16px; }
+summary { cursor: pointer; font-weight: 700; font-size: 0.92rem; }
+.skiplist { margin: 10px 0 0; padding-left: 20px; font-size: 0.86rem; color: var(--muted); }
+.skiplist li { margin-bottom: 3px; }
+
+.note {
+  border-left: 3px solid var(--warn);
+  background: var(--paper);
+  padding: 12px 14px; border-radius: 0 8px 8px 0;
+  font-size: 0.9rem; margin: 16px 0 0;
+}
+.note strong { color: var(--ink); }
+.err { color: var(--bad); font-weight: 700; }
+.hidden { display: none; }
+.outbox { margin-top: 18px; }
+.outrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.said { font-size: 0.86rem; color: var(--good); font-weight: 700; }
+code {
+  font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.86em;
+  background: var(--paper); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line);
+}
+ol.howto, ul.howto { max-width: 65ch; padding-left: 22px; }
+ol.howto li, ul.howto li { margin-bottom: 7px; }
+footer { color: var(--muted); font-size: 0.84rem; margin-top: 10px; max-width: 65ch; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Collection Tracker Converter</h1>
+  <p class="lede">Turns a copy of your TCGplayer Collection Tracker into the CSV format ManaBox and Mana Pool read, so your collection can go into the group's shared card pool. Everything happens in your browser — nothing is uploaded or saved.</p>
+
+  <div class="steps">
+    <div class="step">
+      <span class="n">Step 1</span>
+      <span class="t">Copy your tracker</span>
+      <span class="d">Select the whole table on TCGplayer, headings included, and copy it.</span>
+    </div>
+    <div class="step">
+      <span class="n">Step 2</span>
+      <span class="t">Paste and convert</span>
+      <span class="d">Drop it in the box below. The converter cleans up the card names.</span>
+    </div>
+    <div class="step">
+      <span class="n">Step 3</span>
+      <span class="t">Download your file</span>
+      <span class="d">It arrives already named correctly. Drop it in the shared folder.</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Paste your Collection Tracker here</h2>
+    <p style="font-size:.9rem;color:var(--muted);margin-bottom:10px;">
+      It should start with the row <code>Have&nbsp;&nbsp;Want&nbsp;&nbsp;Trade&nbsp;&nbsp;Name&nbsp;&nbsp;Set&nbsp;&nbsp;Low&nbsp;&nbsp;Mid&nbsp;&nbsp;High</code>. Tab-separated or comma-separated both work.
+    </p>
+    <textarea id="input" spellcheck="false" aria-label="Paste your Collection Tracker data"></textarea>
+    <div class="controls">
+      <div class="field">
+        <label for="owner">Your name, for the filename</label>
+        <input type="text" id="owner" placeholder="Alex" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="cond">Condition to record for every card</label>
+        <select id="cond">
+          <option value="near_mint" selected>Near Mint</option>
+          <option value="lightly_played">Lightly Played</option>
+          <option value="moderately_played">Moderately Played</option>
+          <option value="played">Played</option>
+          <option value="poor">Poor</option>
+        </select>
+      </div>
+      <label class="check"><input type="checkbox" id="keepTokens"> Keep tokens and oversized cards</label>
+      <button id="go">Convert</button>
+      <button id="clear" class="ghost">Clear</button>
+    </div>
+    <p id="example-note" style="font-size:.85rem;color:var(--muted);margin:12px 0 0;">
+      Loaded with a short <strong>example</strong> so you can see what comes out. Replace it with your own paste.
+    </p>
+  </div>
+
+  <div id="results" class="card">
+    <h2>Result</h2>
+    <div id="errbox" class="hidden"><p class="err" id="errmsg"></p></div>
+    <div id="okbox">
+      <div class="tiles" id="tiles"></div>
+      <div class="outrow">
+        <button id="download">Download CSV file</button>
+        <button id="copyTsv" class="ghost">Copy for Google Sheets</button>
+        <button id="copyCsv" class="ghost">Copy as CSV text</button>
+        <span id="copied" class="said"></span>
+      </div>
+      <p id="fname" style="font-size:.85rem;color:var(--muted);margin:8px 0 0;"></p>
+      <div class="outbox">
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Card</th><th>Set</th><th>Finish</th><th>Qty</th><th>Condition</th></tr></thead>
+            <tbody id="preview"></tbody>
+          </table>
+        </div>
+        <p style="font-size:.84rem;color:var(--muted);margin-top:8px;" id="previewnote"></p>
+      </div>
+      <details id="skipwrap" class="hidden">
+        <summary id="skipsummary"></summary>
+        <ul class="skiplist" id="skiplist"></ul>
+      </details>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>What to do with the result</h2>
+    <ol class="howto">
+      <li>Put your name in the box above, so the file is named the way the pool expects.</li>
+      <li>Press <strong>Download CSV file</strong>.</li>
+      <li>Drop that file in the group's shared folder. Nothing else to rename.</li>
+    </ol>
+    <p style="font-size:.9rem;color:var(--muted);">
+      If your browser blocks the download, use <strong>Copy for Google Sheets</strong>, paste into a blank Google Sheet, and choose File, then Download, then Comma-separated values. Name it <code>YourName_collection.csv</code>.
+    </p>
+
+    <div class="note">
+      <strong>What the tracker can't tell us.</strong> TCGplayer's Collection Tracker records the card name, the set and how many you have — but not collector numbers, card condition, or language. So every card comes out at the condition you picked above, and the pool will show your cards by name and set without per-printing prices. That's all the borrowing tool needs: it matches on card names. If you want exact printings and live prices, scan your cards with ManaBox instead and export from there.
+    </div>
+  </div>
+
+  <footer>
+    Card names are cleaned by removing the printing details TCGplayer adds to product names — <code>- [Foil]</code> becomes the foil flag, and treatments like <code>(Extended Art)</code>, <code>(Retro Frame)</code> or a basic land's <code>(329)</code> come off the name. The original text is kept in two extra columns at the end so nothing is lost.
+  </footer>
+
+</div>
+
+<script>
+// ---- conversion ------------------------------------------------------------
+
+var MANABOX_HEADERS = [
+  'Name', 'Set code', 'Set name', 'Collector number', 'Foil', 'Rarity',
+  'Quantity', 'ManaBox ID', 'Scryfall ID', 'Purchase price', 'Misprint',
+  'Altered', 'Condition', 'Language', 'Purchase price currency', 'Added',
+  'TCGplayer Name', 'TCGplayer Set'
+];
+
+function splitLine(line, delim) {
+  var out = [], field = '', quoted = false;
+  for (var i = 0; i < line.length; i++) {
+    var c = line[i];
+    if (quoted) {
+      if (c === '"') { if (line[i + 1] === '"') { field += '"'; i++; } else quoted = false; }
+      else field += c;
+    } else if (c === '"') { quoted = true; }
+    else if (c === delim) { out.push(field); field = ''; }
+    else field += c;
+  }
+  out.push(field);
+  return out;
+}
+
+// A copy straight off the web page is tab-separated; a spreadsheet export is
+// comma-separated. Go by whichever the heading row actually uses.
+function detectDelimiter(text) {
+  var lines = text.split(/\r?\n/), first = '';
+  for (var i = 0; i < lines.length; i++) { if (lines[i].trim()) { first = lines[i]; break; } }
+  var tabs = (first.match(/\t/g) || []).length;
+  var commas = (first.match(/,/g) || []).length;
+  return (tabs >= 2 && tabs >= commas) ? '\t' : ',';
+}
+
+/* No real Magic card name contains parentheses, so every trailing
+   parenthetical on a TCGplayer product name is printing information and can
+   come off. Inner hyphens do appear in real names ("Emblem - Wrenn and Six",
+   "Lim-Dul's Vault"), so only " - [Foil]" and " - Full Art" are stripped. */
+function parseProductName(raw) {
+  var name = String(raw == null ? '' : raw).trim();
+  var notes = [], foil = false;
+
+  var foilRe = /\s*-\s*\[\s*foil\s*\]\s*$/i;
+  if (foilRe.test(name)) { foil = true; name = name.replace(foilRe, '').trim(); }
+
+  var fullArtRe = /\s*-\s*full\s+art\s*$/i;
+  if (fullArtRe.test(name)) { notes.push('Full Art'); name = name.replace(fullArtRe, '').trim(); }
+
+  // World Championship products: "Windswept Heath - 2004 Julien Nuijten (ONS)"
+  var wcRe = /\s*-\s*(\d{4}\s+[^-]+)$/;
+  var wc = name.match(wcRe);
+  if (wc && !/^emblem\b/i.test(name)) { notes.push(wc[1].trim()); name = name.replace(wcRe, '').trim(); }
+
+  for (var guard = 0; guard < 6; guard++) {
+    var m = name.match(/\s*\(([^()]*)\)\s*$/);
+    if (!m) break;
+    notes.push(m[1].trim());
+    name = name.slice(0, m.index).trim();
+    if (/foil/i.test(m[1])) foil = true;
+  }
+
+  return { name: name, foil: foil, variant: notes.reverse().filter(Boolean).join(' / ') };
+}
+
+// Tokens, emblems and oversized cards can't go in a deck, so they're no use
+// in a lending pool.
+function classify(name, set) {
+  var n = name.toLowerCase(), s = String(set || '').toLowerCase();
+  if (/\btoken\b/.test(n)) return 'token';
+  if (/^emblem\b/.test(n)) return 'emblem';
+  if (s === 'oversize cards') return 'oversized';
+  return 'card';
+}
+
+function parseMoney(s) {
+  if (s == null) return null;
+  var cleaned = String(s).replace(/[$,\s]/g, '');
+  if (!cleaned) return null;
+  var n = parseFloat(cleaned);
+  return isNaN(n) ? null : n;
+}
+
+function convert(text, opts) {
+  opts = opts || {};
+  var condition = opts.condition || 'near_mint';
+  var keepTokens = !!opts.keepTokens;
+
+  var lines = String(text || '').split(/\r?\n/).filter(function (l) { return l.trim() !== ''; });
+  if (!lines.length) return { error: 'Paste your Collection Tracker into the box above, then press Convert.', rows: [], skipped: [], stats: {} };
+
+  var delim = detectDelimiter(text);
+
+  var headerIdx = -1, col = {};
+  for (var i = 0; i < Math.min(lines.length, 10); i++) {
+    var cells = splitLine(lines[i], delim).map(function (c) { return c.trim().toLowerCase(); });
+    if (cells.indexOf('name') !== -1 && (cells.indexOf('have') !== -1 || cells.indexOf('quantity') !== -1)) {
+      headerIdx = i;
+      cells.forEach(function (c, j) { col[c] = j; });
+      break;
+    }
+  }
+  if (headerIdx === -1) {
+    return {
+      error: "Couldn't find the heading row. Copy the whole table including the row that says Have, Want, Trade, Name, Set, Low, Mid, High.",
+      rows: [], skipped: [], stats: {}
+    };
+  }
+
+  var iHave = col['have'] !== undefined ? col['have'] : col['quantity'];
+  var iName = col['name'];
+  var iSet = col['set'] !== undefined ? col['set'] : col['set name'];
+  var iLow = col['low'];
+
+  var rows = [], skipped = [];
+  var stats = { linesRead: 0, cards: 0, copies: 0, foils: 0, tokens: 0, oversized: 0, noQty: 0, unreadable: 0, lowTotal: 0, sets: {} };
+
+  for (var r = headerIdx + 1; r < lines.length; r++) {
+    var cl = splitLine(lines[r], delim);
+    stats.linesRead++;
+
+    var rawName = (cl[iName] || '').trim();
+    if (!rawName) { stats.unreadable++; skipped.push({ line: lines[r].slice(0, 90), why: 'no card name on this line' }); continue; }
+
+    var qty = parseInt((cl[iHave] || '').replace(/[^0-9-]/g, ''), 10);
+    if (!qty || qty < 1) { stats.noQty++; skipped.push({ line: rawName, why: 'Have column is 0 or blank' }); continue; }
+
+    var setName = (cl[iSet] || '').trim();
+    var p = parseProductName(rawName);
+    if (!p.name) { stats.unreadable++; skipped.push({ line: rawName, why: 'nothing left after cleanup' }); continue; }
+
+    var kind = classify(p.name, setName);
+    if (kind !== 'card' && !keepTokens) {
+      if (kind === 'oversized') stats.oversized++; else stats.tokens++;
+      skipped.push({ line: rawName + ' — ' + setName, why: kind });
+      continue;
+    }
+
+    var low = iLow !== undefined ? parseMoney(cl[iLow]) : null;
+    if (low !== null) stats.lowTotal += low * qty;
+
+    stats.cards++;
+    stats.copies += qty;
+    if (p.foil) stats.foils++;
+    if (setName) stats.sets[setName] = true;
+
+    rows.push([
+      p.name, '', setName, '', p.foil ? 'foil' : 'normal', '', String(qty),
+      '', '', '', 'false', 'false', condition, 'en', 'USD', '', rawName, setName
+    ]);
+  }
+
+  return { headers: MANABOX_HEADERS, rows: rows, skipped: skipped, stats: stats, error: null, delim: delim };
+}
+
+function toDelimited(headers, rows, delim) {
+  function esc(v) {
+    var s = String(v == null ? '' : v);
+    if (delim === '\t') return s.replace(/[\t\r\n]/g, ' ');
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  var out = [headers.join(delim)];
+  for (var i = 0; i < rows.length; i++) out.push(rows[i].map(esc).join(delim));
+  return out.join('\n');
+}
+
+// ---- page ------------------------------------------------------------------
+
+var SAMPLE = [
+  'Have\tWant\tTrade\tName\tSet\tLow\tMid\tHigh',
+  '4\t0\t0\tWishclaw Talisman (Extended Art)\tThrone of Eldraine\t$12.00 \t$16.07 \t$1,015.39 ',
+  '1\t0\t0\tFervent Champion - [Foil]\tThrone of Eldraine\t$0.47 \t$0.65 \t$8.00 ',
+  '3\t0\t0\tLightning Bolt\tFourth Edition\t$0.90 \t$2.25 \t$96.95 ',
+  '5\t0\t0\tForce of Will\tAlliances\t$59.99 \t$74.37 \t$368.64 ',
+  '1\t0\t0\tForest (329) - [Foil]\t7th Edition\t$6.58 \t$9.63 \t$35.09 ',
+  '2\t0\t0\tIsland (A)\tUnlimited Edition\t$2.69 \t$4.16 \t$96.95 ',
+  '4\t0\t0\tShardless Agent (Retro Frame) - [Foil]\tModern Horizons 2\t$0.70 \t$1.05 \t$8.00 ',
+  '1\t0\t0\tThopter Token\tShards of Alara\t$0.05 \t$0.53 \t$7.20 '
+].join('\n');
+
+var $ = function (id) { return document.getElementById(id); };
+var lastResult = null;
+
+function money(n) {
+  return '$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+function render(res) {
+  lastResult = res;
+
+  if (res.error) {
+    $('errbox').classList.remove('hidden');
+    $('okbox').classList.add('hidden');
+    $('errmsg').textContent = res.error;
+    return;
+  }
+  $('errbox').classList.add('hidden');
+  $('okbox').classList.remove('hidden');
+
+  var s = res.stats;
+  var setCount = Object.keys(s.sets || {}).length;
+  var tiles = [
+    { k: 'Rows converted', v: s.cards, cls: 'ok' },
+    { k: 'Total cards', v: s.copies, cls: '' },
+    { k: 'Foils', v: s.foils, cls: '' },
+    { k: 'Sets', v: setCount, cls: '' },
+    { k: 'Skipped', v: res.skipped.length, cls: res.skipped.length ? 'warn' : '' }
+  ];
+  if (s.lowTotal > 0) tiles.push({ k: 'TCG Low total', v: money(s.lowTotal), cls: '' });
+
+  $('tiles').innerHTML = tiles.map(function (t) {
+    return '<div class="tile ' + t.cls + '"><span class="v">' + t.v + '</span><span class="k">' + t.k + '</span></div>';
+  }).join('');
+
+  var show = res.rows.slice(0, 40);
+  $('preview').innerHTML = show.map(function (r) {
+    return '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[2]) + '</td><td><span class="pill ' + r[4] + '">' +
+      r[4] + '</span></td><td class="num">' + r[6] + '</td><td>' + r[12].replace(/_/g, ' ') + '</td></tr>';
+  }).join('');
+  $('previewnote').textContent = res.rows.length > show.length
+    ? 'Showing the first ' + show.length + ' of ' + res.rows.length + ' rows. The copy buttons give you all of them.'
+    : (res.rows.length + ' row' + (res.rows.length === 1 ? '' : 's') + ', all shown.');
+
+  if (res.skipped.length) {
+    $('skipwrap').classList.remove('hidden');
+    $('skipsummary').textContent = 'Show the ' + res.skipped.length + ' skipped line' + (res.skipped.length === 1 ? '' : 's');
+    $('skiplist').innerHTML = res.skipped.slice(0, 60).map(function (k) {
+      return '<li>' + esc(k.line) + ' — <em>' + k.why + '</em></li>';
+    }).join('') + (res.skipped.length > 60 ? '<li>…and ' + (res.skipped.length - 60) + ' more</li>' : '');
+  } else {
+    $('skipwrap').classList.add('hidden');
+  }
+}
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function run() {
+  render(convert($('input').value, {
+    condition: $('cond').value,
+    keepTokens: $('keepTokens').checked
+  }));
+}
+
+function safeOwner() {
+  return String($('owner').value || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')  // Asa, not sa
+    .replace(/[^A-Za-z0-9 .'-]+/g, '')   // underscores out: the pool splits on the first one
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function outName() {
+  var who = safeOwner();
+  return who ? who + '_collection.csv' : '';
+}
+
+function showName() {
+  var n = outName();
+  $('fname').textContent = n
+    ? 'Downloads as ' + n + ' \u2014 the pool will file these cards under "' + safeOwner() + '".'
+    : 'Add your name above and the file will be named for you.';
+}
+
+function download() {
+  if (!lastResult || lastResult.error || !lastResult.rows.length) return;
+
+  var name = outName();
+  if (!name) {
+    $('copied').textContent = 'Put your name in first, so the pool knows whose cards these are.';
+    $('owner').focus();
+    return;
+  }
+
+  var text = toDelimited(lastResult.headers, lastResult.rows, ',');
+  var blob = new Blob(['\ufeff' + text], { type: 'text/csv;charset=utf-8;' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+
+  $('copied').textContent = 'Saved ' + name + ' \u2014 ' + lastResult.rows.length + ' rows.';
+  setTimeout(function () { $('copied').textContent = ''; }, 5000);
+}
+
+function copyOut(delim, label) {
+  if (!lastResult || lastResult.error || !lastResult.rows.length) return;
+  var text = toDelimited(lastResult.headers, lastResult.rows, delim);
+  navigator.clipboard.writeText(text).then(function () {
+    $('copied').textContent = label + ' — ' + lastResult.rows.length + ' rows copied.';
+    setTimeout(function () { $('copied').textContent = ''; }, 4000);
+  }).catch(function () {
+    $('copied').textContent = 'Your browser blocked the copy. Select the preview table instead.';
+  });
+}
+
+$('go').addEventListener('click', run);
+$('download').addEventListener('click', download);
+$('owner').addEventListener('input', showName);
+$('cond').addEventListener('change', run);
+$('keepTokens').addEventListener('change', run);
+$('copyTsv').addEventListener('click', function () { copyOut('\t', 'Tab-separated'); });
+$('copyCsv').addEventListener('click', function () { copyOut(',', 'CSV'); });
+$('clear').addEventListener('click', function () {
+  $('input').value = '';
+  $('example-note').textContent = 'Paste your own Collection Tracker data above.';
+  run();
+  $('input').focus();
+});
+
+// Open in a working state, with a clearly-marked example already converted.
+$('input').value = SAMPLE;
+run();
+showName();
+</script>
+</body>
+</html>
